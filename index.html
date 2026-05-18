@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+  <title>Gold Scan Engine</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --hdr:       #7C6B35;
+      --bg:        #F7F5EF;
+      --card:      #FFFFFF;
+      --border:    #E5E2D8;
+      --text:      #1A1A1A;
+      --muted:     #6B7280;
+      --amber:     #9A7B1A;
+      --green:     #16A34A;
+      --green-lt:  #F0FAF4;
+      --red:       #C8392B;
+      --chip-sel:  #1C1C1C;
+      --best-bg:   #16A34A;
+      --shadow:    0 1px 5px rgba(0,0,0,.09);
+    }
+    body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+           background:var(--bg); color:var(--text); font-size:14px; min-height:100vh; }
+
+    /* Header */
+    .header { background:var(--hdr); padding:14px 16px; display:flex; align-items:center;
+              gap:12px; position:sticky; top:0; z-index:20; box-shadow:0 2px 6px rgba(0,0,0,.25); }
+    .header h1 { flex:1; font-size:18px; font-weight:700; color:#fff; }
+    .header-btn { background:none; border:none; color:#fff; font-size:21px; cursor:pointer;
+                  padding:4px 7px; border-radius:6px; transition:background .15s; }
+    .header-btn:hover { background:rgba(255,255,255,.15); }
+    .header-btn:disabled { opacity:.45; cursor:not-allowed; }
+    .spin { animation:spin .9s linear infinite; display:inline-block; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* Progress */
+    .prog-wrap { height:3px; background:#E5E2D8; }
+    .prog-bar  { height:3px; background:var(--amber); width:0%; transition:width .4s ease; }
+    .prog-msg  { font-size:11px; color:var(--muted); padding:5px 16px; min-height:20px; }
+
+    /* Filters */
+    .filters { background:var(--card); border-bottom:1px solid var(--border); padding:12px 16px; }
+    .filter-group  { margin-bottom:10px; }
+    .filter-group:last-child { margin-bottom:0; }
+    .filter-label  { font-size:10.5px; font-weight:700; color:var(--muted);
+                     text-transform:uppercase; letter-spacing:.6px; margin-bottom:7px; }
+    .chips { display:flex; flex-wrap:wrap; gap:7px; }
+    .chip  { border:1.5px solid #C9C4B2; background:#fff; color:var(--text); border-radius:20px;
+             padding:5px 14px; font-size:12.5px; cursor:pointer; transition:all .15s;
+             white-space:nowrap; font-weight:500; }
+    .chip:hover  { border-color:var(--hdr); color:var(--hdr); }
+    .chip.active { background:var(--chip-sel); border-color:var(--chip-sel); color:#fff; }
+
+    /* Sort bar */
+    .sort-bar { background:var(--card); border-bottom:1px solid var(--border);
+                padding:8px 16px; display:flex; align-items:center; gap:10px; }
+    .sort-bar label { font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; }
+    .sort-select { flex:1; max-width:220px; background:var(--bg); color:var(--text);
+                   border:1.5px solid #C9C4B2; border-radius:8px; padding:5px 10px;
+                   font-size:12.5px; cursor:pointer; }
+
+    /* Portal status */
+    .portal-status { display:flex; flex-wrap:wrap; gap:6px; padding:8px 12px 0; }
+    .ps-badge { border-radius:20px; padding:3px 12px; font-size:11px; font-weight:600; color:#fff; }
+
+    /* Content */
+    .content { padding:12px 12px 80px; max-width:640px; margin:0 auto; }
+    .state-box { text-align:center; padding:60px 20px; color:var(--muted); }
+    .state-box .icon { font-size:52px; margin-bottom:14px; }
+    .state-box h2 { font-size:16px; color:var(--text); margin-bottom:8px; }
+    .state-box p { font-size:13px; line-height:1.6; }
+    .hint { margin-top:10px; font-size:12px; color:#A89B6A; }
+    .summary { font-size:12px; color:var(--muted); padding:6px 2px 10px; }
+    .summary strong { color:var(--text); }
+
+    /* Product card */
+    .product-card { background:var(--card); border-radius:14px; box-shadow:var(--shadow);
+                    border:1px solid var(--border); margin-bottom:14px; overflow:hidden; }
+    .card-header  { padding:12px 14px 10px; border-bottom:1px solid var(--border); }
+    .card-header-row { display:flex; align-items:flex-start; justify-content:space-between;
+                       gap:8px; margin-bottom:5px; }
+    .brand-name   { font-size:15px; font-weight:700; color:var(--amber); }
+    .purity-badge { background:#1C1C1C; color:#D4AA2A; font-size:10.5px; font-weight:600;
+                    border-radius:20px; padding:3px 10px; white-space:nowrap; flex-shrink:0; }
+    .product-title  { font-size:13px; color:var(--text); font-weight:500; line-height:1.4; margin-bottom:4px; }
+    .product-weight { font-size:11.5px; color:var(--muted); }
+
+    /* Portal row */
+    .portal-row { display:block; padding:11px 14px; border-bottom:1px solid #F0EDE5;
+                  text-decoration:none; color:inherit; transition:background .1s; cursor:pointer; }
+    .portal-row:last-child { border-bottom:none; }
+    .portal-row:hover { background:#FAFAF5; }
+    .portal-row.best  { background:var(--green-lt); border-left:3px solid var(--green); }
+    .name-row  { display:flex; align-items:center; gap:7px; margin-bottom:6px; }
+    .pname     { font-size:13.5px; font-weight:600; color:var(--text); }
+    .best-badge{ background:var(--best-bg); color:#fff; font-size:9.5px; font-weight:700;
+                 border-radius:4px; padding:2px 7px; white-space:nowrap; }
+    .price-row { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+    .ppg-col   { flex:1; min-width:0; }
+    .ppg       { font-size:12px; color:var(--muted); margin-bottom:1px; }
+    .price-col { text-align:right; flex-shrink:0; }
+    .price-offer   { font-size:19px; font-weight:800; color:#0D6E35; }
+    .price-regular { font-size:19px; font-weight:700; color:var(--text); }
+    .price-listed  { font-size:11px; color:var(--muted); text-decoration:line-through; margin-top:1px; }
+    .price-mrp     { font-size:11px; color:var(--muted); margin-top:2px; }
+    .mrp-pct       { color:var(--green); font-weight:600; }
+    .price-saving  { font-size:11.5px; font-weight:600; color:var(--green); margin-top:3px; }
+
+    /* Offers */
+    .offers    { margin-top:8px; display:flex; flex-direction:column; gap:5px; }
+    .offer-row { display:flex; align-items:flex-start; gap:5px; }
+    .o-icon    { font-size:12px; flex-shrink:0; margin-top:1px; }
+    .o-chip    { font-size:11.5px; line-height:1.4; border-radius:5px; padding:3px 8px; display:inline-block; }
+    .o-card    { background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE; }
+    .o-bank    { background:#F0FDF4; color:#166534; border:1px solid #BBF7D0; }
+    .o-coupon  { background:#FDF4FF; color:#7E22CE; border:1px solid #E9D5FF; }
+    .o-deal    { background:#FFFBEB; color:#92400E; border:1px solid #FDE68A; }
+    .o-other   { background:#F9FAFB; color:#374151; border:1px solid #E5E7EB; }
+
+    /* FAB */
+    .fab { position:fixed; bottom:24px; right:20px; background:var(--hdr); color:#fff;
+           border:none; border-radius:28px; padding:13px 22px; font-size:14px; font-weight:600;
+           box-shadow:0 4px 16px rgba(0,0,0,.22); cursor:pointer; display:flex;
+           align-items:center; gap:8px; z-index:10; transition:transform .15s,box-shadow .15s; }
+    .fab:hover    { transform:translateY(-2px); box-shadow:0 6px 20px rgba(0,0,0,.28); }
+    .fab:disabled { opacity:.6; cursor:not-allowed; transform:none; }
+
+    @media(min-width:660px){ .filters,.sort-bar,.content{ max-width:640px; margin-left:auto; margin-right:auto; } }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <button class="header-btn">☰</button>
+  <h1>Gold Scan Engine</h1>
+  <button class="header-btn" id="scanBtn" title="Scan">&#x21BB;</button>
+</div>
+<div class="prog-wrap"><div class="prog-bar" id="progBar"></div></div>
+<div class="prog-msg"  id="progMsg"></div>
+<div class="portal-status" id="portalStatus"></div>
+
+<!-- Filters -->
+<div class="filters">
+  <div class="filter-group">
+    <div class="filter-label">E-Commerce Portals</div>
+    <div class="chips">
+      <button class="chip active" data-f="portal" data-v="all">All</button>
+      <button class="chip" data-f="portal" data-v="amazon">Amazon India</button>
+      <button class="chip" data-f="portal" data-v="flipkart">Flipkart</button>
+      <button class="chip" data-f="portal" data-v="myntra">Myntra</button>
+      <button class="chip" data-f="portal" data-v="tatacliq">Tata CLiQ Luxury</button>
+      <button class="chip" data-f="portal" data-v="ajio">Ajio</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-label">Target Brands</div>
+    <div class="chips">
+      <button class="chip active" data-f="brand" data-v="all">All</button>
+      <button class="chip" data-f="brand" data-v="mmtcpamp">MMTC-PAMP</button>
+      <button class="chip" data-f="brand" data-v="bangalorerefinery">Bangalore Refinery</button>
+      <button class="chip" data-f="brand" data-v="malabar">Malabar Gold</button>
+      <button class="chip" data-f="brand" data-v="kalyan">Kalyan Jewellers</button>
+      <button class="chip" data-f="brand" data-v="joyalukkas">Joyalukkas</button>
+    </div>
+  </div>
+  <div class="filter-group">
+    <div class="filter-label">Weight Class</div>
+    <div class="chips">
+      <button class="chip active" data-f="weight" data-v="all">All</button>
+      <button class="chip" data-f="weight" data-v="0.5">0.5g</button>
+      <button class="chip" data-f="weight" data-v="1">1g</button>
+      <button class="chip" data-f="weight" data-v="2">2g</button>
+      <button class="chip" data-f="weight" data-v="4">4g</button>
+      <button class="chip" data-f="weight" data-v="5">5g</button>
+      <button class="chip" data-f="weight" data-v="8">8g</button>
+      <button class="chip" data-f="weight" data-v="10">10g</button>
+      <button class="chip" data-f="weight" data-v="20">20g</button>
+      <button class="chip" data-f="weight" data-v="50">50g</button>
+      <button class="chip" data-f="weight" data-v="100">100g</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sort bar -->
+<div class="sort-bar">
+  <label for="sortSelect">Sort by</label>
+  <select class="sort-select" id="sortSelect">
+    <option value="ppg_asc">₹/g — Cheapest first</option>
+    <option value="ppg_desc">₹/g — Expensive first</option>
+    <option value="price_asc">Price — Low to High</option>
+    <option value="price_desc">Price — High to Low</option>
+    <option value="weight_asc">Weight — Light to Heavy</option>
+    <option value="weight_desc">Weight — Heavy to Light</option>
+    <option value="brand_az">Brand A–Z</option>
+    <option value="portal_az">Portal A–Z</option>
+  </select>
+</div>
+
+<!-- Results -->
+<div class="content" id="mainContent">
+  <div class="state-box" id="stateEmpty">
+    <div class="icon">🪙</div>
+    <h2>24K Gold — Live Prices</h2>
+    <p>Kalyan · Malabar · MMTC-PAMP<br>Bangalore Refinery · Joyalukkas</p>
+    <p class="hint">Tap ↻ to scan Amazon · Flipkart · Tata CLiQ · Ajio · Myntra</p>
+  </div>
+  <div id="resultsWrap" style="display:none">
+    <div class="summary" id="summaryLine"></div>
+    <div id="cards"></div>
+  </div>
+</div>
+
+<button class="fab" id="fab">
+  <span id="fabIcon">🔍</span>
+  <span id="fabLabel">Scan All Portals</span>
+</button>
+
+<script>
+let allItems = [], filters = { portal:'all', brand:'all', weight:'all' }, isScanning = false;
+let sortKey  = 'ppg_asc';
+
+const $id = id => document.getElementById(id);
+const scanBtn = $id('scanBtn'), fab = $id('fab'), fabIcon = $id('fabIcon');
+const fabLabel = $id('fabLabel'), progBar = $id('progBar'), progMsg = $id('progMsg');
+const portalStatus = $id('portalStatus'), stateEmpty = $id('stateEmpty');
+const resultsWrap = $id('resultsWrap'), summaryLine = $id('summaryLine'), cards = $id('cards');
+
+[scanBtn, fab].forEach(b => b.addEventListener('click', startScan));
+$id('sortSelect').addEventListener('change', e => { sortKey = e.target.value; if(allItems.length) render(); });
+
+function startScan() {
+  if (isScanning) return;
+  isScanning = true; allItems = [];
+  setScanning(true);
+  stateEmpty.style.display = 'none'; resultsWrap.style.display = 'none';
+  portalStatus.innerHTML = ''; progBar.style.width = '0%';
+
+  const src = new EventSource('/api/scan');
+  src.onmessage = e => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === 'progress') {
+      progBar.style.width = Math.round(msg.progress * 85) + '%';
+      progMsg.textContent = msg.message || '';
+      ensureBadge(msg.portalId, msg.portalName, msg.portalColor);
+    }
+    if (msg.type === 'portal_done') {
+      allItems.push(...msg.items);
+      updateBadge(msg.portalId, msg.count, msg.portalColor);
+      render(); resultsWrap.style.display = 'block';
+    }
+    if (msg.type === 'portal_error') updateBadge(msg.portalId, '✗', '#9CA3AF');
+    if (msg.type === 'done' || msg.type === 'error') {
+      progBar.style.width = '100%';
+      progMsg.textContent = msg.type === 'error' ? '⚠ ' + msg.message : '';
+      setTimeout(() => { progBar.style.width = '0%'; progMsg.textContent = ''; }, 1400);
+      setScanning(false); src.close();
+      if (allItems.length === 0) showNoResults();
+    }
+  };
+  src.onerror = () => { progMsg.textContent = '⚠ Connection lost. Check /setup.'; setScanning(false); src.close(); };
+}
+
+function setScanning(on) {
+  isScanning = on; [scanBtn,fab].forEach(b=>b.disabled=on);
+  fabIcon.textContent = on?'⏳':'🔍'; fabLabel.textContent = on?'Scanning…':'Scan All Portals';
+  on ? fabIcon.classList.add('spin') : fabIcon.classList.remove('spin');
+}
+
+function ensureBadge(id, name, color) {
+  if ($id('pb-'+id)) return;
+  const b = document.createElement('div');
+  b.className='ps-badge'; b.id='pb-'+id; b.style.background=color||'#9CA3AF';
+  b.innerHTML=`${esc(name)} <span id="pbc-${id}">…</span>`;
+  portalStatus.appendChild(b);
+}
+function updateBadge(id, count, color) {
+  const c=$id('pbc-'+id); if(c) c.textContent=count;
+  const b=$id('pb-'+id); if(b&&color) b.style.background=color;
+}
+
+// Group by brand × weight × type
+function groupItems(items) {
+  const map = new Map();
+  for (const item of items) {
+    const type = /bar|biscuit|wafer|ingot|bullion/i.test(item.title||'')?'Gold Bar':'Gold Coin';
+    // Use title slug + price instead of weight — weight is often null and collapses
+    // many distinct products into a single card (Math.round(null*10) = NaN)
+    const slug = String(item.title||item.brand||'').toLowerCase()
+      .replace(/[^a-z0-9]/g,'').slice(0, 35);
+    const key  = slug
+      ? `${item.brandId}||${slug}||${Math.round(item.price)}`
+      : `${item.portal}||${item.brandId}||${Math.round(item.price)}`;
+    if (!map.has(key)) {
+      map.set(key, { brand:item.brand, brandId:item.brandId, title:item.title,
+                     weight:item.weight, weightLabel:item.weightLabel||(item.weight+'g'),
+                     purity:'24K', type, portals:[] });
+    }
+    const g = map.get(key);
+    if (!g.portals.find(p=>p.portalId===item.portal)) {
+      g.portals.push({ portalId:item.portal, portalName:item.portalName, portalColor:item.portalColor,
+                       price:item.price, effectivePrice:item.effectivePrice||item.price,
+                       pricePerGram:item.pricePerGram, mrp:item.mrp,
+                       offers:item.offers||[], url:item.url||'' });
+    }
+  }
+  for (const g of map.values())
+    g.portals.sort((a,b)=>(a.effectivePrice||a.price)-(b.effectivePrice||b.price));
+  return Array.from(map.values());
+}
+
+function getFiltered() {
+  let items = allItems.filter(r=>r.price>0);  // weight can be null
+  if (filters.portal!=='all') items=items.filter(r=>r.portal===filters.portal);
+  if (filters.brand !=='all') items=items.filter(r=>r.brandId===filters.brand);
+  if (filters.weight!=='all'){ const w=parseFloat(filters.weight); items=items.filter(r=>r.weight===w); }
+  const groups = groupItems(items);
+
+  // Sort groups
+  const sorters = {
+    ppg_asc:    (a,b) => (a.portals[0]?.pricePerGram||0) - (b.portals[0]?.pricePerGram||0),
+    ppg_desc:   (a,b) => (b.portals[0]?.pricePerGram||0) - (a.portals[0]?.pricePerGram||0),
+    price_asc:  (a,b) => (a.portals[0]?.effectivePrice||0) - (b.portals[0]?.effectivePrice||0),
+    price_desc: (a,b) => (b.portals[0]?.effectivePrice||0) - (a.portals[0]?.effectivePrice||0),
+    weight_asc: (a,b) => a.weight - b.weight,
+    weight_desc:(a,b) => b.weight - a.weight,
+    brand_az:   (a,b) => a.brand.localeCompare(b.brand),
+    portal_az:  (a,b) => (a.portals[0]?.portalName||'').localeCompare(b.portals[0]?.portalName||''),
+  };
+  if (sorters[sortKey]) groups.sort(sorters[sortKey]);
+  return groups;
+}
+
+function render() {
+  const groups = getFiltered();
+  const nPortals = new Set(allItems.map(r=>r.portal)).size;
+  summaryLine.innerHTML=`<strong>${groups.length}</strong> products &nbsp;·&nbsp; <strong>${nPortals}</strong> portals &nbsp;·&nbsp; 24K (999)`;
+  if (!groups.length) { cards.innerHTML=`<div class="state-box"><div class="icon">🔍</div><p>No results for selected filters.</p></div>`; return; }
+  cards.innerHTML = groups.map(renderCard).join('');
+}
+
+function renderCard(g) {
+  const rows = g.portals.map((p,i) => renderPortalRow(p, i===0&&g.portals.length>1)).join('');
+  return `<div class="product-card">
+    <div class="card-header">
+      <div class="card-header-row">
+        <span class="brand-name">${esc(g.brand)}</span>
+        <span class="purity-badge">24K (999) | ${esc(g.type)}</span>
+      </div>
+      <div class="product-title">${esc(g.title)}</div>
+      <div class="product-weight">Total Content Weight: ${esc(g.weightLabel)}</div>
+    </div>
+    ${rows}
+  </div>`;
+}
+
+function renderPortalRow(p, isBest) {
+  const effP = (p.effectivePrice&&p.effectivePrice>0)?p.effectivePrice:p.price;
+  const hasOffer = effP < p.price-1;
+  const saving   = hasOffer?(p.price-effP):0;
+  const savingPct= hasOffer&&p.price>0?Math.round((saving/p.price)*100):0;
+  const hasMrp   = p.mrp&&p.mrp>p.price;
+  const mrpSaving= hasMrp?(p.mrp-effP):0;
+  const mrpPct   = hasMrp&&p.mrp>0?Math.round((mrpSaving/p.mrp)*100):0;
+
+  const priceHtml = hasOffer
+    ? `<div class="price-offer">${fmt(effP)}</div><div class="price-listed">Listed ${fmt(p.price)}</div>`
+    : `<div class="price-regular">${fmt(p.price)}</div>`;
+  const mrpHtml   = hasMrp ? `<div class="price-mrp">MRP ${fmt(p.mrp)} <span class="mrp-pct">↓${mrpPct}% off</span></div>` : '';
+  const saveHtml  = saving>0 ? `<div class="price-saving">You save ${fmt(saving)}${savingPct>0?' ('+savingPct+'%)':''}</div>` : '';
+
+  return `<a class="portal-row${isBest?' best':''}"
+    href="${esc(p.url||'#')}" target="_blank" rel="noopener"
+    onclick="${p.url?'':'event.preventDefault()'}">
+    <div class="name-row">
+      <span class="pname">${esc(p.portalName)}</span>
+      ${isBest?'<span class="best-badge">BEST OPTION</span>':''}
+    </div>
+    <div class="price-row">
+      <div class="ppg-col"><div class="ppg">Per Gram Rate: ${fmtN(p.pricePerGram)}/g</div></div>
+      <div class="price-col">${priceHtml}${mrpHtml}${saveHtml}</div>
+    </div>
+    ${buildOffers(p.offers)}
+  </a>`;
+}
+
+const CARD_RE  = /hdfc infinia|infinia|marriott bonvoy|bonvoy|axis magnus|magnus|axis atlas|\bsbi\b|\brbl\b|\bicici\b|amex|american express/i;
+const BANK_RE  = /hdfc|sbi|icici|axis|kotak|bank|card|emi/i;
+const COUPON_RE= /coupon|code|promo|voucher/i;
+const DEAL_RE  = /deal|flash|off|discount|save|cashback/i;
+function offerCls(t){ if(CARD_RE.test(t)) return 'card'; if(BANK_RE.test(t)) return 'bank'; if(COUPON_RE.test(t)) return 'coupon'; if(DEAL_RE.test(t)) return 'deal'; return 'other'; }
+const OFFER_ICON={ card:'💳', bank:'🏦', coupon:'🏷', deal:'🔖', other:'ℹ️' };
+function buildOffers(offers) {
+  if(!offers||!offers.length) return '';
+  return `<div class="offers">${offers.slice(0,4).map(o=>`<div class="offer-row"><span class="o-icon">${OFFER_ICON[offerCls(o)]}</span><span class="o-chip o-${offerCls(o)}">${esc(trunc(o,65))}</span></div>`).join('')}</div>`;
+}
+
+function showNoResults() {
+  if ($id('noResultsBanner')) return;
+  const d = document.createElement('div');
+  d.id='noResultsBanner';
+  d.style.cssText='background:#3B1515;border:1px solid #991B1B;border-radius:10px;padding:14px;margin:10px 0;font-size:13px;line-height:1.8;';
+  d.innerHTML=`<div style="color:#FCA5A5;font-weight:700;margin-bottom:6px">⚠️ 0 results — IP geo-blocked</div>
+    <div style="color:#FEE2E2">Add a free <a href="https://www.scraperapi.com" target="_blank" style="color:#93C5FD">ScraperAPI</a> key as
+    <code style="background:#374151;padding:1px 5px;border-radius:3px">SCRAPER_API_KEY</code> in Railway Variables — <a href="/setup" style="color:#93C5FD">setup guide</a>.</div>`;
+  stateEmpty.style.display='none'; resultsWrap.style.display='block';
+  $id('mainContent').insertBefore(d, $id('mainContent').firstChild);
+}
+
+document.querySelectorAll('.chip').forEach(chip=>{
+  chip.addEventListener('click',()=>{
+    const f=chip.dataset.f, v=chip.dataset.v;
+    document.querySelectorAll(`[data-f="${f}"]`).forEach(c=>c.classList.remove('active'));
+    chip.classList.add('active'); filters[f]=v;
+    if(allItems.length) render();
+  });
+});
+
+const INR  = n => '₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:0});
+const INR2 = n => '₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2});
+function fmt(n)  { return (n==null||isNaN(n))?'—':INR(n); }
+function fmtN(n) { return (n==null||isNaN(n))?'—':INR2(n); }
+function esc(s)  { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function trunc(s,n){ return s.length>n?s.slice(0,n-1)+'…':s; }
+</script>
+</body>
+</html>
